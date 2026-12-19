@@ -1,6 +1,9 @@
+import Incident from '../models/Incident.js';
 import Runbook from '../models/Runbook.js';
 
-export const getRunbooks = async (req, res) => {
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const getRunbooks = async (req, res, next) => {
   try {
     const { search, service } = req.query;
     const filter = {};
@@ -9,7 +12,7 @@ export const getRunbooks = async (req, res) => {
       filter.service = service;
     }
     if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+      const regex = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ title: regex }, { service: regex }, { category: regex }, { content: regex }];
     }
 
@@ -19,11 +22,11 @@ export const getRunbooks = async (req, res) => {
 
     return res.status(200).json(runbooks);
   } catch (error) {
-    return res.status(500).json({ message: error.message || 'Failed to fetch runbooks' });
+    return next(error);
   }
 };
 
-export const getRunbookById = async (req, res) => {
+export const getRunbookById = async (req, res, next) => {
   try {
     const runbook = await Runbook.findById(req.params.id).populate('createdBy', 'name email');
     if (!runbook) {
@@ -31,11 +34,11 @@ export const getRunbookById = async (req, res) => {
     }
     return res.status(200).json(runbook);
   } catch (error) {
-    return res.status(500).json({ message: error.message || 'Failed to fetch runbook' });
+    return next(error);
   }
 };
 
-export const createRunbook = async (req, res) => {
+export const createRunbook = async (req, res, next) => {
   try {
     const { title, service, category, tags, content } = req.body;
 
@@ -51,11 +54,11 @@ export const createRunbook = async (req, res) => {
     const populated = await runbook.populate('createdBy', 'name email');
     return res.status(201).json(populated);
   } catch (error) {
-    return res.status(400).json({ message: error.message || 'Failed to create runbook' });
+    return next(error);
   }
 };
 
-export const updateRunbook = async (req, res) => {
+export const updateRunbook = async (req, res, next) => {
   try {
     const { title, service, category, tags, content } = req.body;
 
@@ -74,18 +77,19 @@ export const updateRunbook = async (req, res) => {
     const populated = await updated.populate('createdBy', 'name email');
     return res.status(200).json(populated);
   } catch (error) {
-    return res.status(400).json({ message: error.message || 'Failed to update runbook' });
+    return next(error);
   }
 };
 
-export const deleteRunbook = async (req, res) => {
+export const deleteRunbook = async (req, res, next) => {
   try {
     const runbook = await Runbook.findByIdAndDelete(req.params.id);
     if (!runbook) {
       return res.status(404).json({ message: 'Runbook not found' });
     }
+    await Incident.updateMany({ runbook: req.params.id }, { $set: { runbook: null } });
     return res.status(200).json({ message: 'Runbook deleted' });
   } catch (error) {
-    return res.status(500).json({ message: error.message || 'Failed to delete runbook' });
+    return next(error);
   }
 };

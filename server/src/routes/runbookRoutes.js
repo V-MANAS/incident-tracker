@@ -7,13 +7,22 @@ import {
   updateRunbook,
 } from '../controllers/runbookController.js';
 import { protect } from '../middleware/authMiddleware.js';
-// TODO: Import Zod validation middleware and schemas from '../middleware/validate.js'
+import {
+  runbookCreateSchema,
+  runbookUpdateSchema,
+  validate,
+  validateObjectId,
+} from '../middleware/validate.js';
 
 const router = Router();
 
 router.use(protect);
 
-router.route('/').get(getRunbooks).post(createRunbook);
-router.route('/:id').get(getRunbookById).put(updateRunbook).delete(deleteRunbook);
+router.route('/').get(getRunbooks).post(validate(runbookCreateSchema), createRunbook);
+router
+  .route('/:id')
+  .get(validateObjectId('id'), getRunbookById)
+  .put(validateObjectId('id'), validate(runbookUpdateSchema), updateRunbook)
+  .delete(validateObjectId('id'), deleteRunbook);
 
 export default router;

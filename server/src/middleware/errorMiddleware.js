@@ -1,26 +1,44 @@
-/**
- * TODO: Implement centralized Express error-handling middleware.
- *
- * Suggested steps:
- * 1. Add a `notFound` middleware for unmatched routes (404)
- * 2. Add an `errorHandler(err, req, res, next)` middleware that handles:
- *    - Mongoose CastError (invalid ObjectId -> 400)
- *    - Mongoose ValidationError (-> 400)
- *    - Mongo duplicate key error (code 11000 -> 409)
- *    - Custom statusCode errors and generic 500 fallback
- * 3. Hide stack traces when `process.env.NODE_ENV === 'production'`
- * 4. Register both middlewares after all routes in `server/src/server.js`
- */
-
-export const notFound = (req, res, next) => {
-  // TODO: Create a 404 Error and forward it with next(error)
-  next();
+export const notFound = (req, _res, next) => {
+  const error = new Error(`Route not found: ${req.originalUrl}`);
+  error.statusCode = 404;
+  next(error);
 };
 
 export const errorHandler = (err, _req, res, _next) => {
-  // TODO: Replace minimal handler with structured error mapping
-  const statusCode = err.statusCode || 500;
-  res.status(statusCode).json({
-    message: err.message || 'Internal Server Error',
-  });
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'Internal Server Error';
+  let errors;
+
+  if (err?.name === 'ZodError' && Array.isArray(err.issues)) {
+    statusCode = 400;
+    message = 'Validation failed';
+    errors = err.issues.map((issue) => ({
+      path: issue.path.join('.'),
+      message: issue.message,
+    }));
+  } else if (err?.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid ${err.path || 'identifier'}: ${err.value}`;
+  } else if (err?.name === 'ValidationError' && err.errors) {
+    statusCode = 400;
+    message = Object.values(err.errors)
+      .map((item) => item.message)
+      .join(', ');
+  } else if (err?.code === 11000) {
+    statusCode = 409;
+    const fields = Object.keys(err.keyValue || {});
+    message = fields.length
+      ? `Duplicate value for field(s): ${fields.join(', ')}`
+      : 'Duplicate resource conflict';
+  }
+
+  const response = { message };
+  if (errors) {
+    response.errors = errors;
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    response.stack = err.stack;
+  }
+
+  return res.status(statusCode).json(response);
 };

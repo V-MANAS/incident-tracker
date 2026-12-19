@@ -2,10 +2,10 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import connectDB from './config/db.js';
+import { errorHandler, notFound } from './middleware/errorMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
 import incidentRoutes from './routes/incidentRoutes.js';
 import runbookRoutes from './routes/runbookRoutes.js';
-// TODO: Import `notFound` and `errorHandler` from './middleware/errorMiddleware.js'
 
 dotenv.config();
 
@@ -25,9 +25,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/incidents', incidentRoutes);
 app.use('/api/runbooks', runbookRoutes);
 
-// TODO: Mount centralized 404 and error-handling middleware here
-// app.use(notFound);
-// app.use(errorHandler);
+app.use(notFound);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 

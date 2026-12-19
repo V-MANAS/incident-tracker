@@ -8,8 +8,12 @@ import {
   updateIncident,
 } from '../controllers/incidentController.js';
 import { protect } from '../middleware/authMiddleware.js';
-import { validate, validateObjectId } from '../middleware/validate.js';
-import { incidentCreateSchema, incidentUpdateSchema } from '../middleware/validate.js';
+import {
+  incidentCreateSchema,
+  incidentUpdateSchema,
+  validate,
+  validateObjectId,
+} from '../middleware/validate.js';
 
 const router = Router();
 
@@ -19,6 +23,10 @@ router.use(protect);
 router.get('/stats', getIncidentStats);
 
 router.route('/').get(getIncidents).post(validate(incidentCreateSchema), createIncident);
-router.route('/:id').get(validateObjectId('id'), getIncidentById).put(validate(incidentUpdateSchema), validateObjectId('id'), updateIncident).delete(validateObjectId('id'), deleteIncident);
+router
+  .route('/:id')
+  .get(validateObjectId('id'), getIncidentById)
+  .put(validateObjectId('id'), validate(incidentUpdateSchema), updateIncident)
+  .delete(validateObjectId('id'), deleteIncident);
 
 export default router;

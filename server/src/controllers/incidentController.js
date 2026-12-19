@@ -1,6 +1,8 @@
 import Incident from '../models/Incident.js';
 
-export const getIncidents = async (req, res) => {
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const getIncidents = async (req, res, next) => {
   try {
     const { status, severity, search } = req.query;
     const filter = {};
@@ -12,7 +14,7 @@ export const getIncidents = async (req, res) => {
       filter.severity = severity;
     }
     if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+      const regex = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ title: regex }, { description: regex }, { service: regex }];
     }
 
@@ -23,11 +25,11 @@ export const getIncidents = async (req, res) => {
 
     return res.status(200).json(incidents);
   } catch (error) {
-    return res.status(500).json({ message: error.message || 'Failed to fetch incidents' });
+    return next(error);
   }
 };
 
-export const getIncidentById = async (req, res) => {
+export const getIncidentById = async (req, res, next) => {
   try {
     const incident = await Incident.findById(req.params.id)
       .populate('runbook', 'title service category tags content')
@@ -39,11 +41,11 @@ export const getIncidentById = async (req, res) => {
 
     return res.status(200).json(incident);
   } catch (error) {
-    return res.status(500).json({ message: error.message || 'Failed to fetch incident' });
+    return next(error);
   }
 };
 
-export const createIncident = async (req, res) => {
+export const createIncident = async (req, res, next) => {
   try {
     const { title, description, service, severity, status, runbook, resolutionNotes } = req.body;
 
@@ -66,11 +68,11 @@ export const createIncident = async (req, res) => {
 
     return res.status(201).json(populated);
   } catch (error) {
-    return res.status(400).json({ message: error.message || 'Failed to create incident' });
+    return next(error);
   }
 };
 
-export const updateIncident = async (req, res) => {
+export const updateIncident = async (req, res, next) => {
   try {
     const { title, description, service, severity, status, runbook, resolutionNotes } = req.body;
 
@@ -99,11 +101,11 @@ export const updateIncident = async (req, res) => {
 
     return res.status(200).json(populated);
   } catch (error) {
-    return res.status(400).json({ message: error.message || 'Failed to update incident' });
+    return next(error);
   }
 };
 
-export const deleteIncident = async (req, res) => {
+export const deleteIncident = async (req, res, next) => {
   try {
     const incident = await Incident.findByIdAndDelete(req.params.id);
     if (!incident) {
@@ -112,7 +114,7 @@ export const deleteIncident = async (req, res) => {
 
     return res.status(200).json({ message: 'Incident deleted' });
   } catch (error) {
-    return res.status(500).json({ message: error.message || 'Failed to delete incident' });
+    return next(error);
   }
 };
 
