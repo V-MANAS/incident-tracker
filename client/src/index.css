@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Clean Markdown typography styling for Runbook previews */
+.markdown-body h1 {
+  @apply text-xl font-bold text-slate-900 mt-4 mb-2;
+}
+.markdown-body h2 {
+  @apply text-base font-semibold text-slate-900 mt-4 mb-2 border-b border-slate-200 pb-1;
+}
+.markdown-body h3 {
+  @apply text-sm font-semibold text-slate-800 mt-3 mb-1;
+}
+.markdown-body p {
+  @apply text-sm text-slate-700 leading-relaxed mb-2;
+}
+.markdown-body ul {
+  @apply list-disc list-inside text-sm text-slate-700 space-y-1 mb-3;
+}
+.markdown-body ol {
+  @apply list-decimal list-inside text-sm text-slate-700 space-y-1 mb-3;
+}
+.markdown-body code {
+  @apply bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded text-xs font-mono;
+}
+.markdown-body pre {
+  @apply bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto text-xs my-3;
+}
+.markdown-body pre code {
+  @apply bg-transparent text-slate-100 p-0;
+}
+.markdown-body strong {
+  @apply font-semibold text-slate-900;
+}
