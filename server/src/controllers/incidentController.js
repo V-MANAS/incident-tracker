@@ -49,7 +49,7 @@ export const createIncident = async (req, res, next) => {
   try {
     const { title, description, service, severity, status, runbook, resolutionNotes } = req.body;
 
-    // TODO: Automatically set `resolvedAt = new Date()` when created with status === 'resolved'
+    const resolvedAt = status === 'resolved' ? new Date() : null;
     const incident = await Incident.create({
       title,
       description,
@@ -58,6 +58,7 @@ export const createIncident = async (req, res, next) => {
       status,
       runbook: runbook || null,
       resolutionNotes,
+      resolvedAt,
       createdBy: req.user._id,
     });
 
@@ -81,6 +82,8 @@ export const updateIncident = async (req, res, next) => {
       return res.status(404).json({ message: 'Incident not found' });
     }
 
+    const previousStatus = incident.status;
+
     if (title !== undefined) incident.title = title;
     if (description !== undefined) incident.description = description;
     if (service !== undefined) incident.service = service;
@@ -89,9 +92,13 @@ export const updateIncident = async (req, res, next) => {
     if (runbook !== undefined) incident.runbook = runbook || null;
     if (resolutionNotes !== undefined) incident.resolutionNotes = resolutionNotes;
 
-    // TODO: Automatically manage `resolvedAt`:
-    // - Set `incident.resolvedAt = new Date()` when transitioning into 'resolved'
-    // - Clear `incident.resolvedAt = null` when reopening from 'resolved'
+    if (incident.status === 'resolved') {
+      if (previousStatus !== 'resolved' || !incident.resolvedAt) {
+        incident.resolvedAt = new Date();
+      }
+    } else if (previousStatus === 'resolved' || incident.resolvedAt !== null) {
+      incident.resolvedAt = null;
+    }
 
     const updated = await incident.save();
     const populated = await updated.populate([
@@ -118,20 +125,76 @@ export const deleteIncident = async (req, res, next) => {
   }
 };
 
-/**
- * TODO: Implement GET /api/incidents/stats using a MongoDB aggregation pipeline.
- *
- * Suggested response shape:
- * {
- *   total: Number,
- *   open: Number,
- *   critical: Number,
- *   resolved: Number,
- *   avgMttrMinutes: Number | null
- * }
- */
-export const getIncidentStats = async (_req, res) => {
-  return res.status(501).json({
-    message: 'TODO: Implement GET /api/incidents/stats MongoDB aggregation pipeline',
-  });
+export const getIncidentStats = async (_req, res, next) => {
+  try {
+    const [facetResult] = await Incident.aggregate([
+      {
+        $facet: {
+          total: [{ $count: 'count' }],
+          byStatus: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
+          bySeverity: [{ $group: { _id: '$severity', count: { $sum: 1 } } }],
+          mttr: [
+            {
+              $match: {
+                status: 'resolved',
+                resolvedAt: { $ne: null },
+              },
+            },
+            {
+              $project: {
+                durationMs: {
+                  $max: [0, { $subtract: ['$resolvedAt', '$createdAt'] }],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                avgDurationMs: { $avg: '$durationMs' },
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    const total = facetResult?.total?.[0]?.count || 0;
+
+    const byStatus = {
+      open: 0,
+      investigating: 0,
+      mitigated: 0,
+      resolved: 0,
+    };
+    for (const item of facetResult?.byStatus || []) {
+      if (item._id in byStatus) {
+        byStatus[item._id] = item.count;
+      }
+    }
+
+    const bySeverity = {
+      low: 0,
+      medium: 0,
+      high: 0,
+      critical: 0,
+    };
+    for (const item of facetResult?.bySeverity || []) {
+      if (item._id in bySeverity) {
+        bySeverity[item._id] = item.count;
+      }
+    }
+
+    const avgDurationMs = facetResult?.mttr?.[0]?.avgDurationMs;
+    const avgMttrMinutes =
+      typeof avgDurationMs === 'number' ? Math.round(avgDurationMs / 60000) : null;
+
+    return res.status(200).json({
+      total,
+      byStatus,
+      bySeverity,
+      avgMttrMinutes,
+    });
+  } catch (error) {
+    return next(error);
+  }
 };
