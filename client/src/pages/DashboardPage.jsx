@@ -7,26 +7,45 @@ import {
   Plus,
   Search,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { SeverityBadge, StatusBadge } from '../components/StatusBadge.jsx';
 
+function formatMinutes(minutes) {
+  if (minutes === null || minutes === undefined || Number.isNaN(minutes)) {
+    return '—';
+  }
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+}
+
 export default function DashboardPage() {
   const [incidents, setIncidents] = useState([]);
-  const [allIncidents, setAllIncidents] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [severityFilter, setSeverityFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchAllForKpis = useCallback(async () => {
+  const fetchStats = useCallback(async () => {
+    setStatsLoading(true);
+    setStatsError('');
     try {
-      const data = await apiRequest('/incidents');
-      setAllIncidents(data);
-    } catch {
-      // KPI fetch shares the main table error state below if needed
+      const data = await apiRequest('/incidents/stats');
+      setStats(data);
+    } catch (err) {
+      setStats(null);
+      setStatsError(err.message || 'Failed to load incident stats');
+    } finally {
+      setStatsLoading(false);
     }
   }, []);
 
@@ -50,67 +69,37 @@ export default function DashboardPage() {
   }, [statusFilter, severityFilter, search]);
 
   useEffect(() => {
-    fetchAllForKpis();
-  }, [fetchAllForKpis]);
+    fetchStats();
+  }, [fetchStats]);
 
   useEffect(() => {
     fetchIncidents();
   }, [fetchIncidents]);
 
-  // Note: Once you implement GET /api/incidents/stats on the server, swap this
-  // client-side calculation for a direct call to `/api/incidents/stats`.
-  const kpis = useMemo(() => {
-    const open = allIncidents.filter((i) => i.status === 'open').length;
-    const critical = allIncidents.filter(
-      (i) => i.severity === 'critical' && i.status !== 'resolved'
-    ).length;
-    const resolvedItems = allIncidents.filter((i) => i.status === 'resolved');
-    const resolved = resolvedItems.length;
-
-    const mttrSamples = resolvedItems
-      .filter((i) => i.resolvedAt && i.createdAt)
-      .map((i) => (new Date(i.resolvedAt) - new Date(i.createdAt)) / 60000)
-      .filter((m) => m >= 0);
-
-    let avgMttr = '—';
-    if (mttrSamples.length > 0) {
-      const avgMinutes = Math.round(
-        mttrSamples.reduce((sum, val) => sum + val, 0) / mttrSamples.length
-      );
-      if (avgMinutes >= 60) {
-        const hrs = Math.floor(avgMinutes / 60);
-        const mins = avgMinutes % 60;
-        avgMttr = mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
-      } else {
-        avgMttr = `${avgMinutes}m`;
-      }
-    }
-
-    return { open, critical, resolved, avgMttr };
-  }, [allIncidents]);
+  const kpiValue = (val) => (statsLoading ? '…' : stats ? val : '—');
 
   const cards = [
     {
       label: 'Open',
-      value: kpis.open,
+      value: kpiValue(stats?.byStatus?.open ?? 0),
       icon: AlertCircle,
       iconClass: 'text-red-600 bg-red-50',
     },
     {
       label: 'Critical',
-      value: kpis.critical,
+      value: kpiValue(stats?.openCritical ?? 0),
       icon: Flame,
       iconClass: 'text-orange-600 bg-orange-50',
     },
     {
       label: 'Resolved',
-      value: kpis.resolved,
+      value: kpiValue(stats?.byStatus?.resolved ?? 0),
       icon: CheckCircle2,
       iconClass: 'text-emerald-600 bg-emerald-50',
     },
     {
       label: 'Avg MTTR',
-      value: kpis.avgMttr,
+      value: kpiValue(formatMinutes(stats?.avgMttrMinutes)),
       icon: Clock,
       iconClass: 'text-blue-600 bg-blue-50',
     },
@@ -151,6 +140,12 @@ export default function DashboardPage() {
           </div>
         ))}
       </div>
+
+      {statsError && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+          Stats unavailable: {statsError}
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row gap-3">

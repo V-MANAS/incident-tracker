@@ -133,6 +133,10 @@ export const getIncidentStats = async (_req, res, next) => {
           total: [{ $count: 'count' }],
           byStatus: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
           bySeverity: [{ $group: { _id: '$severity', count: { $sum: 1 } } }],
+          openCritical: [
+            { $match: { severity: 'critical', status: { $ne: 'resolved' } } },
+            { $count: 'count' },
+          ],
           mttr: [
             {
               $match: {
@@ -184,12 +188,15 @@ export const getIncidentStats = async (_req, res, next) => {
       }
     }
 
+    const openCritical = facetResult?.openCritical?.[0]?.count || 0;
+
     const avgDurationMs = facetResult?.mttr?.[0]?.avgDurationMs;
     const avgMttrMinutes =
       typeof avgDurationMs === 'number' ? Math.round(avgDurationMs / 60000) : null;
 
     return res.status(200).json({
       total,
+      openCritical,
       byStatus,
       bySeverity,
       avgMttrMinutes,

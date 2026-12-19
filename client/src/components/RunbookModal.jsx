@@ -11,6 +11,7 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
   const [tab, setTab] = useState('write');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     if (isOpen) {
@@ -24,6 +25,7 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
       );
       setTab('write');
       setError('');
+      setFieldErrors({});
     }
   }, [isOpen, initialRunbook]);
 
@@ -32,6 +34,7 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
     setSaving(true);
     try {
       const tags = tagsText
@@ -42,6 +45,15 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
       onClose();
     } catch (err) {
       setError(err.message || 'Failed to save runbook');
+      if (Array.isArray(err.errors)) {
+        const nextErrors = {};
+        for (const issue of err.errors) {
+          if (issue.path && !nextErrors[issue.path]) {
+            nextErrors[issue.path] = issue.message;
+          }
+        }
+        setFieldErrors(nextErrors);
+      }
     } finally {
       setSaving(false);
     }
@@ -76,11 +88,15 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
               <input
                 type="text"
                 required
+                maxLength={160}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. PostgreSQL Connection Pool Exhaustion"
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              {fieldErrors.title && (
+                <p className="mt-1 text-xs text-red-600">{fieldErrors.title}</p>
+              )}
             </div>
 
             <div>
@@ -88,22 +104,30 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
               <input
                 type="text"
                 required
+                maxLength={80}
                 value={service}
                 onChange={(e) => setService(e.target.value)}
                 placeholder="e.g. payments-db"
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              {fieldErrors.service && (
+                <p className="mt-1 text-xs text-red-600">{fieldErrors.service}</p>
+              )}
             </div>
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
               <input
                 type="text"
+                maxLength={80}
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder="e.g. Database"
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              {fieldErrors.category && (
+                <p className="mt-1 text-xs text-red-600">{fieldErrors.category}</p>
+              )}
             </div>
 
             <div className="sm:col-span-2">
@@ -117,6 +141,9 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
                 placeholder="postgres, latency, connections"
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              {fieldErrors.tags && (
+                <p className="mt-1 text-xs text-red-600">{fieldErrors.tags}</p>
+              )}
             </div>
           </div>
 
@@ -154,6 +181,7 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
             {tab === 'write' ? (
               <textarea
                 required
+                maxLength={20000}
                 rows={10}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
@@ -163,6 +191,9 @@ export default function RunbookModal({ isOpen, onClose, onSave, initialRunbook }
               <div className="min-h-[210px] p-4 rounded-lg border border-slate-200 bg-slate-50 markdown-body overflow-y-auto">
                 <ReactMarkdown>{content || '_Nothing to preview yet._'}</ReactMarkdown>
               </div>
+            )}
+            {fieldErrors.content && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.content}</p>
             )}
           </div>
 

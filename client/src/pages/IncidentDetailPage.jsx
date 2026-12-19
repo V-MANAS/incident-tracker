@@ -5,6 +5,18 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { SeverityBadge, StatusBadge } from '../components/StatusBadge.jsx';
 
+function formatMinutes(minutes) {
+  if (minutes === null || minutes === undefined || Number.isNaN(minutes)) {
+    return '—';
+  }
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+}
+
 export default function IncidentDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -120,7 +132,7 @@ export default function IncidentDetailPage() {
               <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-200">
                 <BookOpen className="w-4 h-4 text-blue-600" />
                 <h2 className="text-sm font-semibold text-slate-900 uppercase tracking-wider">
-                  Linked Runbook: {incident.runbook.title}
+                  Linked Runbook: {incident.runbook.title || 'Untitled Runbook'}
                 </h2>
               </div>
               <div className="markdown-body">
@@ -153,6 +165,21 @@ export default function IncidentDetailPage() {
                 {incident.resolvedAt ? new Date(incident.resolvedAt).toLocaleString() : '—'}
               </span>
             </div>
+            {incident.resolvedAt && incident.createdAt && (
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">Duration</span>
+                <span className="text-slate-900 text-right">
+                  {formatMinutes(
+                    Math.max(
+                      0,
+                      Math.round(
+                        (new Date(incident.resolvedAt) - new Date(incident.createdAt)) / 60000
+                      )
+                    )
+                  )}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between gap-2">
               <span className="text-slate-500">Reporter</span>
               <span className="text-slate-900 text-right">

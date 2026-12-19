@@ -23,6 +23,9 @@ export const apiRequest = async (path, options = {}) => {
   if (!response.ok) {
     const error = new Error(data.message || `Request failed (${response.status})`);
     error.status = response.status;
+    if (Array.isArray(data.errors)) {
+      error.errors = data.errors;
+    }
     throw error;
   }
 

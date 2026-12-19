@@ -20,6 +20,7 @@ export default function IncidentFormPage() {
   const [loading, setLoading] = useState(isEditing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     const loadData = async () => {
@@ -50,6 +51,7 @@ export default function IncidentFormPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
     setSaving(true);
 
     const payload = {
@@ -78,6 +80,15 @@ export default function IncidentFormPage() {
       }
     } catch (err) {
       setError(err.message || 'Failed to save incident');
+      if (Array.isArray(err.errors)) {
+        const nextErrors = {};
+        for (const issue of err.errors) {
+          if (issue.path && !nextErrors[issue.path]) {
+            nextErrors[issue.path] = issue.message;
+          }
+        }
+        setFieldErrors(nextErrors);
+      }
     } finally {
       setSaving(false);
     }
@@ -117,11 +128,15 @@ export default function IncidentFormPage() {
           <input
             type="text"
             required
+            maxLength={160}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Checkout API returning 504 timeouts"
             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          {fieldErrors.title && (
+            <p className="mt-1 text-xs text-red-600">{fieldErrors.title}</p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -129,11 +144,15 @@ export default function IncidentFormPage() {
             <label className="block text-sm font-medium text-slate-700 mb-1">Service</label>
             <input
               type="text"
+              maxLength={80}
               value={service}
               onChange={(e) => setService(e.target.value)}
               placeholder="payments-db"
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            {fieldErrors.service && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.service}</p>
+            )}
           </div>
 
           <div>
@@ -148,6 +167,9 @@ export default function IncidentFormPage() {
               <option value="high">High</option>
               <option value="critical">Critical</option>
             </select>
+            {fieldErrors.severity && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.severity}</p>
+            )}
           </div>
 
           <div>
@@ -162,6 +184,9 @@ export default function IncidentFormPage() {
               <option value="mitigated">Mitigated</option>
               <option value="resolved">Resolved</option>
             </select>
+            {fieldErrors.status && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.status}</p>
+            )}
           </div>
         </div>
 
@@ -169,11 +194,15 @@ export default function IncidentFormPage() {
           <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
           <textarea
             rows={4}
+            maxLength={4000}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe symptoms, affected users, and scope..."
             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          {fieldErrors.description && (
+            <p className="mt-1 text-xs text-red-600">{fieldErrors.description}</p>
+          )}
         </div>
 
         <div>
@@ -190,17 +219,24 @@ export default function IncidentFormPage() {
               </option>
             ))}
           </select>
+          {fieldErrors.runbook && (
+            <p className="mt-1 text-xs text-red-600">{fieldErrors.runbook}</p>
+          )}
         </div>
 
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">Resolution Notes</label>
           <textarea
             rows={3}
+            maxLength={4000}
             value={resolutionNotes}
             onChange={(e) => setResolutionNotes(e.target.value)}
             placeholder="Document root cause, mitigation steps, and follow-ups..."
             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          {fieldErrors.resolutionNotes && (
+            <p className="mt-1 text-xs text-red-600">{fieldErrors.resolutionNotes}</p>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200">
