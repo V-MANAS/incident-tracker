@@ -11,7 +11,25 @@ dotenv.config();
 
 const app = express();
 
-app.use(cors());
+const allowedOrigins = (
+  process.env.CLIENT_URL || 'http://localhost:5173,http://127.0.0.1:5173'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      const error = new Error(`CORS blocked for origin: ${origin}`);
+      error.statusCode = 403;
+      return callback(error);
+    },
+  })
+);
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
